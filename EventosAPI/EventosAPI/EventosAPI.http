@@ -1,0 +1,1119 @@
+@EventosAPI_HostAddress = http://localhost:5164
+
+# Los tokens se pegan a mano: cuando un título dice "copiar", copiá ese valor de la
+# respuesta y pegalo en la variable que nombra. Si un token empieza a dar 401 es porque
+# venció, así que hay que volver a hacer el login.
+@tokenUsuario = pegar-token
+@tokenAdmin = pegar-token
+@tokenRenovado = pegar-token
+
+### ---------- Usuarios ----------
+
+### Registrar un usuario
+POST {{EventosAPI_HostAddress}}/api/usuarios/registro
+Content-Type: application/json
+
+{
+  "email": "maria@eventos.com",
+  "password": "Clave123!",
+  "nombres": "María",
+  "apellidos": "Fernández",
+  "fechaNacimiento": "1998-07-20"
+}
+
+### Registrar otro usuario
+POST {{EventosAPI_HostAddress}}/api/usuarios/registro
+Content-Type: application/json
+
+{
+  "email": "carlos@eventos.com",
+  "password": "Clave123!",
+  "nombres": "Carlos",
+  "apellidos": "Diaz",
+  "fechaNacimiento": "2012-06-20"
+}
+
+### Registrar otro usuario, que va a ser el primer admin
+POST {{EventosAPI_HostAddress}}/api/usuarios/registro
+Content-Type: application/json
+
+{
+  "email": "admin@eventos.com",
+  "password": "Clave123!",
+  "nombres": "Laura",
+  "apellidos": "Gomez",
+  "fechaNacimiento": "1985-04-12"
+}
+
+### FALLA 400 - Rechazar la petición porque la contraseña es débil
+POST {{EventosAPI_HostAddress}}/api/usuarios/registro
+Content-Type: application/json
+
+{
+  "email": "ana@eventos.com",
+  "password": "clave",
+  "nombres": "Ana",
+  "apellidos": "Perez",
+  "fechaNacimiento": "1990-01-15"
+}
+
+### FALLA 400 - Rechazar la petición porque el email ya está registrado
+POST {{EventosAPI_HostAddress}}/api/usuarios/registro
+Content-Type: application/json
+
+{
+  "email": "maria@eventos.com",
+  "password": "Clave123!",
+  "nombres": "María",
+  "apellidos": "Santos",
+  "fechaNacimiento": "1990-01-15"
+}
+
+### FALLA 400 - Rechazar la petición porque el email no es válido
+POST {{EventosAPI_HostAddress}}/api/usuarios/registro
+Content-Type: application/json
+
+{
+  "email": "ana",
+  "password": "Clave123!",
+  "nombres": "Ana",
+  "apellidos": "Perez",
+  "fechaNacimiento": "1990-01-15"
+}
+
+### FALLA 400 - Rechazar la petición porque la fecha de nacimiento es futura
+POST {{EventosAPI_HostAddress}}/api/usuarios/registro
+Content-Type: application/json
+
+{
+  "email": "ana@eventos.com",
+  "password": "Clave123!",
+  "nombres": "Ana",
+  "apellidos": "Perez",
+  "fechaNacimiento": "2090-01-15"
+}
+
+### FALLA 400 - Rechazar la petición porque faltan los datos
+POST {{EventosAPI_HostAddress}}/api/usuarios/registro
+Content-Type: application/json
+
+{ }
+
+### Hacer login (copiar el token en @tokenUsuario)
+POST {{EventosAPI_HostAddress}}/api/usuarios/login
+Content-Type: application/json
+
+{
+  "email": "maria@eventos.com",
+  "password": "Clave123!"
+}
+
+### FALLA 400 - Rechazar la petición porque la contraseña es incorrecta
+POST {{EventosAPI_HostAddress}}/api/usuarios/login
+Content-Type: application/json
+
+{
+  "email": "maria@eventos.com",
+  "password": "Clave321!"
+}
+
+### FALLA 400 - Rechazar la petición porque el email no existe, con el mismo error que la contraseña incorrecta
+POST {{EventosAPI_HostAddress}}/api/usuarios/login
+Content-Type: application/json
+
+{
+  "email": "nadie@eventos.com",
+  "password": "Clave123!"
+}
+
+### Leer mis datos
+GET {{EventosAPI_HostAddress}}/api/usuarios/yo
+Authorization: Bearer {{tokenUsuario}}
+
+### FALLA 401 - Rechazar la petición porque falta el token
+GET {{EventosAPI_HostAddress}}/api/usuarios/yo
+
+### FALLA 401 - Rechazar la petición porque el token esta alterado
+GET {{EventosAPI_HostAddress}}/api/usuarios/yo
+Authorization: Bearer {{tokenUsuario}}x
+
+### Modificar mis datos parcialmente
+PATCH {{EventosAPI_HostAddress}}/api/usuarios/yo
+Authorization: Bearer {{tokenUsuario}}
+Content-Type: application/json-patch+json
+
+[
+  { "op": "replace", "path": "/nombres", "value": "María José" }
+]
+
+### Comprobar que solo cambiaron los nombres
+GET {{EventosAPI_HostAddress}}/api/usuarios/yo
+Authorization: Bearer {{tokenUsuario}}
+
+### FALLA 400 - Rechazar la petición porque nombres no comienza con mayúscula
+PATCH {{EventosAPI_HostAddress}}/api/usuarios/yo
+Authorization: Bearer {{tokenUsuario}}
+Content-Type: application/json-patch+json
+
+[
+  { "op": "replace", "path": "/nombres", "value": "maría" }
+]
+
+### FALLA 400 - Rechazar la petición porque el email no se puede modificar
+PATCH {{EventosAPI_HostAddress}}/api/usuarios/yo
+Authorization: Bearer {{tokenUsuario}}
+Content-Type: application/json-patch+json
+
+[
+  { "op": "replace", "path": "/email", "value": "otra@eventos.com" }
+]
+
+### Renovar el token
+GET {{EventosAPI_HostAddress}}/api/usuarios/renovar-token
+Authorization: Bearer {{tokenUsuario}}
+
+### ---------- Administradores ----------
+
+# Para dar admin hay que ser admin, así que el primero se carga a mano en la base. Corré
+# esto en SQL Server antes de hacer el login, porque el token se arma con los claims que
+# tiene el usuario en ese momento:
+# INSERT INTO AspNetUserClaims (UserId, ClaimType, ClaimValue)
+# SELECT Id, 'esadmin', 'true' FROM AspNetUsers WHERE Email = 'admin@eventos.com'
+
+### Hacer login con el primer admin (copiar el token en @tokenAdmin)
+POST {{EventosAPI_HostAddress}}/api/usuarios/login
+Content-Type: application/json
+
+{
+  "email": "admin@eventos.com",
+  "password": "Clave123!"
+}
+
+### Leer los usuarios
+GET {{EventosAPI_HostAddress}}/api/usuarios
+Authorization: Bearer {{tokenAdmin}}
+
+### FALLA 401 - Rechazar la petición porque falta el token
+GET {{EventosAPI_HostAddress}}/api/usuarios
+
+### FALLA 403 - Rechazar la petición porque el usuario no es admin
+GET {{EventosAPI_HostAddress}}/api/usuarios
+Authorization: Bearer {{tokenUsuario}}
+
+### FALLA 403 - Rechazar la petición porque el usuario no es admin
+POST {{EventosAPI_HostAddress}}/api/usuarios/hacer-admin
+Authorization: Bearer {{tokenUsuario}}
+Content-Type: application/json
+
+{
+  "email": "maria@eventos.com"
+}
+
+### Hacer admin a un usuario
+POST {{EventosAPI_HostAddress}}/api/usuarios/hacer-admin
+Authorization: Bearer {{tokenAdmin}}
+Content-Type: application/json
+
+{
+  "email": "maria@eventos.com"
+}
+
+### FALLA 403 - Rechazar la petición porque el token es de antes de ser admin
+GET {{EventosAPI_HostAddress}}/api/usuarios
+Authorization: Bearer {{tokenUsuario}}
+
+### Renovar el token para que tenga el claim (copiar el token en @tokenRenovado)
+GET {{EventosAPI_HostAddress}}/api/usuarios/renovar-token
+Authorization: Bearer {{tokenUsuario}}
+
+### Leer los usuarios con el token renovado
+GET {{EventosAPI_HostAddress}}/api/usuarios
+Authorization: Bearer {{tokenRenovado}}
+
+### FALLA 400 - Rechazar la petición porque el usuario ya es admin
+POST {{EventosAPI_HostAddress}}/api/usuarios/hacer-admin
+Authorization: Bearer {{tokenAdmin}}
+Content-Type: application/json
+
+{
+  "email": "maria@eventos.com"
+}
+
+### FALLA 404 - No se encuentra el usuario
+POST {{EventosAPI_HostAddress}}/api/usuarios/hacer-admin
+Authorization: Bearer {{tokenAdmin}}
+Content-Type: application/json
+
+{
+  "email": "nadie@eventos.com"
+}
+
+### Quitarle el admin a un usuario
+POST {{EventosAPI_HostAddress}}/api/usuarios/remover-admin
+Authorization: Bearer {{tokenAdmin}}
+Content-Type: application/json
+
+{
+  "email": "maria@eventos.com"
+}
+
+### FALLA 400 - Rechazar la petición porque el usuario no es admin
+POST {{EventosAPI_HostAddress}}/api/usuarios/remover-admin
+Authorization: Bearer {{tokenAdmin}}
+Content-Type: application/json
+
+{
+  "email": "maria@eventos.com"
+}
+
+### ---------- Lugares ----------
+
+### Crear un lugar
+POST {{EventosAPI_HostAddress}}/api/lugares
+Authorization: Bearer {{tokenAdmin}}
+Content-Type: application/json
+
+{
+  "nombre": "Teatro del Sol",
+  "direccion": "Avenida Belgrano 1250",
+  "capacidad": 100
+}
+
+### Crear otro lugar
+POST {{EventosAPI_HostAddress}}/api/lugares
+Authorization: Bearer {{tokenAdmin}}
+Content-Type: application/json
+
+{
+  "nombre": "Club Norte",
+  "direccion": "San Lorenzo 480",
+  "capacidad": 30
+}
+
+### FALLA 401 - Rechazar la petición porque falta el token
+POST {{EventosAPI_HostAddress}}/api/lugares
+Content-Type: application/json
+
+{
+  "nombre": "Galpon Oeste",
+  "direccion": "Rivadavia 7300",
+  "capacidad": 80
+}
+
+### FALLA 403 - Rechazar la petición porque el usuario no es admin
+POST {{EventosAPI_HostAddress}}/api/lugares
+Authorization: Bearer {{tokenUsuario}}
+Content-Type: application/json
+
+{
+  "nombre": "Galpon Oeste",
+  "direccion": "Rivadavia 7300",
+  "capacidad": 80
+}
+
+### FALLA 400 - Rechazar la petición porque el nombre no comienza con mayúscula
+POST {{EventosAPI_HostAddress}}/api/lugares
+Authorization: Bearer {{tokenAdmin}}
+Content-Type: application/json
+
+{
+  "nombre": "galpon Oeste",
+  "direccion": "Rivadavia 7300",
+  "capacidad": 80
+}
+
+### FALLA 400 - Rechazar la petición porque la capacidad es 0
+POST {{EventosAPI_HostAddress}}/api/lugares
+Authorization: Bearer {{tokenAdmin}}
+Content-Type: application/json
+
+{
+  "nombre": "Galpon Oeste",
+  "direccion": "Rivadavia 7300",
+  "capacidad": 0
+}
+
+### Leer los lugares
+GET {{EventosAPI_HostAddress}}/api/lugares
+
+### Leer los lugares por id
+GET {{EventosAPI_HostAddress}}/api/lugares/1
+
+### FALLA 404 - No se encuentra la id
+GET {{EventosAPI_HostAddress}}/api/lugares/999
+
+### ---------- Lugares-Colección ----------
+
+### Crear una colección de lugares
+POST {{EventosAPI_HostAddress}}/api/lugares-coleccion
+Authorization: Bearer {{tokenAdmin}}
+Content-Type: application/json
+
+[
+  { "nombre": "Sala Azul", "direccion": "Mitre 215", "capacidad": 50 },
+  { "nombre": "Patio Sur", "direccion": "Alem 940", "capacidad": 200 }
+]
+
+### FALLA 400 - Rechazar la petición porque debe haber al menos un lugar
+POST {{EventosAPI_HostAddress}}/api/lugares-coleccion
+Authorization: Bearer {{tokenAdmin}}
+Content-Type: application/json
+
+[ ]
+
+### FALLA 403 - Rechazar la petición porque el usuario no es admin
+POST {{EventosAPI_HostAddress}}/api/lugares-coleccion
+Authorization: Bearer {{tokenUsuario}}
+Content-Type: application/json
+
+[
+  { "nombre": "Galpon Oeste", "direccion": "Rivadavia 7300", "capacidad": 80 }
+]
+
+### Leer una colección de lugares
+GET {{EventosAPI_HostAddress}}/api/lugares-coleccion/1,2
+
+### Leer una colección de lugares con una id repetida
+GET {{EventosAPI_HostAddress}}/api/lugares-coleccion/1,1,2
+
+### FALLA 404 - No se encuentra una id
+GET {{EventosAPI_HostAddress}}/api/lugares-coleccion/1,999
+
+### FALLA 400 - Rechazar la petición porque ninguna id es válida
+GET {{EventosAPI_HostAddress}}/api/lugares-coleccion/abc
+
+### ---------- Eventos ----------
+
+### Crear un evento público
+POST {{EventosAPI_HostAddress}}/api/eventos
+Authorization: Bearer {{tokenAdmin}}
+Content-Type: application/json
+
+{
+  "titulo": "Recital de rock",
+  "fechaInicio": "2030-05-10T21:00:00",
+  "fechaFin": "2030-05-10T23:30:00",
+  "cupo": 2,
+  "edadMinima": 0,
+  "lugarId": 1
+}
+
+### Crear un evento privado, que pide un código de acceso
+POST {{EventosAPI_HostAddress}}/api/eventos
+Authorization: Bearer {{tokenAdmin}}
+Content-Type: application/json
+
+{
+  "titulo": "Cena de fin de curso",
+  "fechaInicio": "2030-04-20T20:30:00",
+  "fechaFin": "2030-04-21T01:00:00",
+  "cupo": 20,
+  "edadMinima": 0,
+  "lugarId": 2,
+  "codigoAcceso": "luna2030"
+}
+
+### Crear un evento para mayores de 18
+POST {{EventosAPI_HostAddress}}/api/eventos
+Authorization: Bearer {{tokenAdmin}}
+Content-Type: application/json
+
+{
+  "titulo": "Fiesta electronica",
+  "fechaInicio": "2030-03-15T23:00:00",
+  "fechaFin": "2030-03-16T05:00:00",
+  "cupo": 30,
+  "edadMinima": 18,
+  "lugarId": 2
+}
+
+### Crear otro evento
+POST {{EventosAPI_HostAddress}}/api/eventos
+Authorization: Bearer {{tokenAdmin}}
+Content-Type: application/json
+
+{
+  "titulo": "Charla de programacion",
+  "fechaInicio": "2030-06-05T18:00:00",
+  "fechaFin": "2030-06-05T20:00:00",
+  "cupo": 80,
+  "edadMinima": 0,
+  "lugarId": 1
+}
+
+### FALLA 401 - Rechazar la petición porque falta el token
+POST {{EventosAPI_HostAddress}}/api/eventos
+Content-Type: application/json
+
+{
+  "titulo": "Feria del libro",
+  "fechaInicio": "2030-07-01T10:00:00",
+  "fechaFin": "2030-07-01T20:00:00",
+  "cupo": 50,
+  "edadMinima": 0,
+  "lugarId": 1
+}
+
+### FALLA 403 - Rechazar la petición porque el usuario no es admin
+POST {{EventosAPI_HostAddress}}/api/eventos
+Authorization: Bearer {{tokenUsuario}}
+Content-Type: application/json
+
+{
+  "titulo": "Feria del libro",
+  "fechaInicio": "2030-07-01T10:00:00",
+  "fechaFin": "2030-07-01T20:00:00",
+  "cupo": 50,
+  "edadMinima": 0,
+  "lugarId": 1
+}
+
+### FALLA 400 - Rechazar la petición porque el título no comienza con mayúscula
+POST {{EventosAPI_HostAddress}}/api/eventos
+Authorization: Bearer {{tokenAdmin}}
+Content-Type: application/json
+
+{
+  "titulo": "feria del libro",
+  "fechaInicio": "2030-07-01T10:00:00",
+  "fechaFin": "2030-07-01T20:00:00",
+  "cupo": 50,
+  "edadMinima": 0,
+  "lugarId": 1
+}
+
+### FALLA 400 - Rechazar la petición porque la fecha de inicio ya pasó
+POST {{EventosAPI_HostAddress}}/api/eventos
+Authorization: Bearer {{tokenAdmin}}
+Content-Type: application/json
+
+{
+  "titulo": "Feria del libro",
+  "fechaInicio": "2020-07-01T10:00:00",
+  "fechaFin": "2030-07-01T20:00:00",
+  "cupo": 50,
+  "edadMinima": 0,
+  "lugarId": 1
+}
+
+### FALLA 400 - Rechazar la petición porque la fecha de fin es anterior a la de inicio
+POST {{EventosAPI_HostAddress}}/api/eventos
+Authorization: Bearer {{tokenAdmin}}
+Content-Type: application/json
+
+{
+  "titulo": "Feria del libro",
+  "fechaInicio": "2030-07-01T20:00:00",
+  "fechaFin": "2030-07-01T10:00:00",
+  "cupo": 50,
+  "edadMinima": 0,
+  "lugarId": 1
+}
+
+### FALLA 400 - Rechazar la petición porque el lugar no existe
+POST {{EventosAPI_HostAddress}}/api/eventos
+Authorization: Bearer {{tokenAdmin}}
+Content-Type: application/json
+
+{
+  "titulo": "Feria del libro",
+  "fechaInicio": "2030-07-01T10:00:00",
+  "fechaFin": "2030-07-01T20:00:00",
+  "cupo": 50,
+  "edadMinima": 0,
+  "lugarId": 999
+}
+
+### FALLA 400 - Rechazar la petición porque el cupo supera la capacidad del lugar
+POST {{EventosAPI_HostAddress}}/api/eventos
+Authorization: Bearer {{tokenAdmin}}
+Content-Type: application/json
+
+{
+  "titulo": "Feria del libro",
+  "fechaInicio": "2030-07-01T10:00:00",
+  "fechaFin": "2030-07-01T20:00:00",
+  "cupo": 101,
+  "edadMinima": 0,
+  "lugarId": 1
+}
+
+### FALLA 400 - Rechazar la petición porque el código de acceso es muy corto
+POST {{EventosAPI_HostAddress}}/api/eventos
+Authorization: Bearer {{tokenAdmin}}
+Content-Type: application/json
+
+{
+  "titulo": "Feria del libro",
+  "fechaInicio": "2030-07-01T10:00:00",
+  "fechaFin": "2030-07-01T20:00:00",
+  "cupo": 50,
+  "edadMinima": 0,
+  "lugarId": 1,
+  "codigoAcceso": "abc"
+}
+
+### Leer los eventos
+GET {{EventosAPI_HostAddress}}/api/eventos
+
+### Leer los eventos filtrando por id de lugar
+GET {{EventosAPI_HostAddress}}/api/eventos?lugarId=1
+
+### Leer los eventos filtrando desde una fecha
+GET {{EventosAPI_HostAddress}}/api/eventos?desde=2030-05-01
+
+### Leer los eventos filtrando por id de lugar y desde una fecha
+GET {{EventosAPI_HostAddress}}/api/eventos?lugarId=1&desde=2030-06-01
+
+### Leer los eventos por id sin header
+GET {{EventosAPI_HostAddress}}/api/eventos/1
+
+### Leer los eventos por id con header
+GET {{EventosAPI_HostAddress}}/api/eventos/1
+incluir-lugar: true
+
+### FALLA 404 - No se encuentra la id
+GET {{EventosAPI_HostAddress}}/api/eventos/999
+
+### Leer los eventos por título
+GET {{EventosAPI_HostAddress}}/api/eventos/Recital
+
+### Leer los eventos por título sin resultados (200 con la lista vacía)
+GET {{EventosAPI_HostAddress}}/api/eventos/Maraton
+
+### Modificar un evento entero, sin mandar el código de acceso
+PUT {{EventosAPI_HostAddress}}/api/eventos/2
+Authorization: Bearer {{tokenAdmin}}
+Content-Type: application/json
+
+{
+  "titulo": "Cena de egresados",
+  "fechaInicio": "2030-04-20T21:00:00",
+  "fechaFin": "2030-04-21T02:00:00",
+  "cupo": 25,
+  "edadMinima": 0,
+  "lugarId": 2
+}
+
+### Comprobar que el evento sigue siendo privado
+GET {{EventosAPI_HostAddress}}/api/eventos/2
+
+### FALLA 404 - No se encuentra la id
+PUT {{EventosAPI_HostAddress}}/api/eventos/999
+Authorization: Bearer {{tokenAdmin}}
+Content-Type: application/json
+
+{
+  "titulo": "Cena de egresados",
+  "fechaInicio": "2030-04-20T21:00:00",
+  "fechaFin": "2030-04-21T02:00:00",
+  "cupo": 25,
+  "edadMinima": 0,
+  "lugarId": 2
+}
+
+### FALLA 400 - Rechazar la petición porque el cupo supera la capacidad del lugar
+PUT {{EventosAPI_HostAddress}}/api/eventos/2
+Authorization: Bearer {{tokenAdmin}}
+Content-Type: application/json
+
+{
+  "titulo": "Cena de egresados",
+  "fechaInicio": "2030-04-20T21:00:00",
+  "fechaFin": "2030-04-21T02:00:00",
+  "cupo": 31,
+  "edadMinima": 0,
+  "lugarId": 2
+}
+
+### Modificar un evento parcialmente
+PATCH {{EventosAPI_HostAddress}}/api/eventos/4
+Authorization: Bearer {{tokenAdmin}}
+Content-Type: application/json-patch+json
+
+[
+  { "op": "replace", "path": "/titulo", "value": "Charla de ciberseguridad" }
+]
+
+### FALLA 400 - Rechazar la petición porque el lugar no existe
+PATCH {{EventosAPI_HostAddress}}/api/eventos/4
+Authorization: Bearer {{tokenAdmin}}
+Content-Type: application/json-patch+json
+
+[
+  { "op": "replace", "path": "/lugarId", "value": 999 }
+]
+
+### FALLA 400 - Rechazar la petición porque la fecha de fin es anterior a la de inicio
+PATCH {{EventosAPI_HostAddress}}/api/eventos/4
+Authorization: Bearer {{tokenAdmin}}
+Content-Type: application/json-patch+json
+
+[
+  { "op": "replace", "path": "/fechaFin", "value": "2030-06-05T17:00:00" }
+]
+
+### FALLA 400 - Rechazar la petición porque el código de acceso solo se cambia con PUT
+PATCH {{EventosAPI_HostAddress}}/api/eventos/2
+Authorization: Bearer {{tokenAdmin}}
+Content-Type: application/json-patch+json
+
+[
+  { "op": "replace", "path": "/codigoAcceso", "value": "sol2030" }
+]
+
+### FALLA 404 - No se encuentra la id
+PATCH {{EventosAPI_HostAddress}}/api/eventos/999
+Authorization: Bearer {{tokenAdmin}}
+Content-Type: application/json-patch+json
+
+[
+  { "op": "replace", "path": "/titulo", "value": "Charla de bases de datos" }
+]
+
+### ---------- Inscripciones ----------
+
+### Inscribirse en un evento público
+POST {{EventosAPI_HostAddress}}/api/eventos/1/inscripciones
+Authorization: Bearer {{tokenUsuario}}
+Content-Type: application/json
+
+{ }
+
+### FALLA 401 - Rechazar la petición porque falta el token
+POST {{EventosAPI_HostAddress}}/api/eventos/1/inscripciones
+Content-Type: application/json
+
+{ }
+
+### FALLA 404 - No se encuentra el evento
+POST {{EventosAPI_HostAddress}}/api/eventos/999/inscripciones
+Authorization: Bearer {{tokenUsuario}}
+Content-Type: application/json
+
+{ }
+
+### FALLA 400 - Rechazar la petición porque el usuario ya está inscripto
+POST {{EventosAPI_HostAddress}}/api/eventos/1/inscripciones
+Authorization: Bearer {{tokenUsuario}}
+Content-Type: application/json
+
+{ }
+
+### FALLA 400 - Rechazar la petición porque falta el código de acceso
+POST {{EventosAPI_HostAddress}}/api/eventos/2/inscripciones
+Authorization: Bearer {{tokenUsuario}}
+Content-Type: application/json
+
+{ }
+
+### FALLA 400 - Rechazar la petición porque el código de acceso es incorrecto
+POST {{EventosAPI_HostAddress}}/api/eventos/2/inscripciones
+Authorization: Bearer {{tokenUsuario}}
+Content-Type: application/json
+
+{
+  "codigoAcceso": "sol2030"
+}
+
+### Inscribirse en un evento privado con su código de acceso
+POST {{EventosAPI_HostAddress}}/api/eventos/2/inscripciones
+Authorization: Bearer {{tokenUsuario}}
+Content-Type: application/json
+
+{
+  "codigoAcceso": "luna2030"
+}
+
+### Modificar mi fecha de nacimiento para tener 17 años el día del evento
+PATCH {{EventosAPI_HostAddress}}/api/usuarios/yo
+Authorization: Bearer {{tokenUsuario}}
+Content-Type: application/json-patch+json
+
+[
+  { "op": "replace", "path": "/fechaNacimiento", "value": "2012-06-20" }
+]
+
+### FALLA 400 - Rechazar la petición porque el evento es en marzo y el usuario cumple 18 en junio
+POST {{EventosAPI_HostAddress}}/api/eventos/3/inscripciones
+Authorization: Bearer {{tokenUsuario}}
+Content-Type: application/json
+
+{ }
+
+### Modificar mi fecha de nacimiento para dejarla como estaba
+PATCH {{EventosAPI_HostAddress}}/api/usuarios/yo
+Authorization: Bearer {{tokenUsuario}}
+Content-Type: application/json-patch+json
+
+[
+  { "op": "replace", "path": "/fechaNacimiento", "value": "1998-07-20" }
+]
+
+### Inscribirse en el evento para mayores de 18
+POST {{EventosAPI_HostAddress}}/api/eventos/3/inscripciones
+Authorization: Bearer {{tokenUsuario}}
+Content-Type: application/json
+
+{ }
+
+### FALLA 400 - Rechazar la petición porque el usuario supera el máximo de inscripciones
+POST {{EventosAPI_HostAddress}}/api/eventos/4/inscripciones
+Authorization: Bearer {{tokenUsuario}}
+Content-Type: application/json
+
+{ }
+
+### Leer mi inscripción (copiar el codigoEntrada en @codigoEntrada)
+GET {{EventosAPI_HostAddress}}/api/eventos/1/inscripciones/mia
+Authorization: Bearer {{tokenUsuario}}
+
+### FALLA 404 - No se encuentra la inscripción
+GET {{EventosAPI_HostAddress}}/api/eventos/4/inscripciones/mia
+Authorization: Bearer {{tokenUsuario}}
+
+### Leer los inscriptos de un evento
+GET {{EventosAPI_HostAddress}}/api/eventos/1/inscripciones
+Authorization: Bearer {{tokenAdmin}}
+
+### FALLA 403 - Rechazar la petición porque el usuario no es admin
+GET {{EventosAPI_HostAddress}}/api/eventos/1/inscripciones
+Authorization: Bearer {{tokenUsuario}}
+
+### FALLA 404 - No se encuentra el evento
+GET {{EventosAPI_HostAddress}}/api/eventos/999/inscripciones
+Authorization: Bearer {{tokenAdmin}}
+
+### FALLA 400 - Rechazar la petición porque hay emails que no existen (el error dice cuáles)
+POST {{EventosAPI_HostAddress}}/api/eventos/1/inscripciones/lote
+Authorization: Bearer {{tokenAdmin}}
+Content-Type: application/json
+
+[
+  "carlos@eventos.com",
+  "nadie@eventos.com",
+  "tampoco@eventos.com"
+]
+
+### FALLA 400 - Rechazar la petición porque hay un email repetido
+POST {{EventosAPI_HostAddress}}/api/eventos/1/inscripciones/lote
+Authorization: Bearer {{tokenAdmin}}
+Content-Type: application/json
+
+[
+  "carlos@eventos.com",
+  "CARLOS@eventos.com"
+]
+
+### FALLA 400 - Rechazar la petición porque debe haber al menos un email
+POST {{EventosAPI_HostAddress}}/api/eventos/1/inscripciones/lote
+Authorization: Bearer {{tokenAdmin}}
+Content-Type: application/json
+
+[ ]
+
+### FALLA 400 - Rechazar la petición porque un usuario ya está inscripto
+POST {{EventosAPI_HostAddress}}/api/eventos/1/inscripciones/lote
+Authorization: Bearer {{tokenAdmin}}
+Content-Type: application/json
+
+[
+  "maria@eventos.com"
+]
+
+### FALLA 400 - Rechazar la petición porque un usuario no llega a la edad mínima
+POST {{EventosAPI_HostAddress}}/api/eventos/3/inscripciones/lote
+Authorization: Bearer {{tokenAdmin}}
+Content-Type: application/json
+
+[
+  "carlos@eventos.com",
+  "admin@eventos.com"
+]
+
+### FALLA 400 - Rechazar la petición porque el lote supera el cupo
+POST {{EventosAPI_HostAddress}}/api/eventos/1/inscripciones/lote
+Authorization: Bearer {{tokenAdmin}}
+Content-Type: application/json
+
+[
+  "carlos@eventos.com",
+  "admin@eventos.com"
+]
+
+### FALLA 403 - Rechazar la petición porque el usuario no es admin
+POST {{EventosAPI_HostAddress}}/api/eventos/1/inscripciones/lote
+Authorization: Bearer {{tokenUsuario}}
+Content-Type: application/json
+
+[
+  "carlos@eventos.com"
+]
+
+### Inscribir un lote de usuarios
+POST {{EventosAPI_HostAddress}}/api/eventos/1/inscripciones/lote
+Authorization: Bearer {{tokenAdmin}}
+Content-Type: application/json
+
+[
+  "carlos@eventos.com"
+]
+
+### FALLA 400 - Rechazar la petición porque el evento no tiene más lugares
+POST {{EventosAPI_HostAddress}}/api/eventos/1/inscripciones
+Authorization: Bearer {{tokenAdmin}}
+Content-Type: application/json
+
+{ }
+
+### Borrar mi inscripción
+DELETE {{EventosAPI_HostAddress}}/api/eventos/3/inscripciones/mia
+Authorization: Bearer {{tokenUsuario}}
+
+### FALLA 404 - No se encuentra la inscripción
+DELETE {{EventosAPI_HostAddress}}/api/eventos/3/inscripciones/mia
+Authorization: Bearer {{tokenUsuario}}
+
+### ---------- Evento que ya empezó ----------
+
+# La API no deja crear un evento en el pasado, así que para probarlo hay que mover uno a
+# mano en la base:
+# UPDATE Eventos SET FechaInicio = '2020-01-01T10:00:00' WHERE Id = 4
+
+### FALLA 400 - Rechazar la petición porque el evento ya empezó
+POST {{EventosAPI_HostAddress}}/api/eventos/4/inscripciones
+Authorization: Bearer {{tokenUsuario}}
+Content-Type: application/json
+
+{ }
+
+### FALLA 400 - Rechazar el lote porque el evento ya empezó
+POST {{EventosAPI_HostAddress}}/api/eventos/4/inscripciones/lote
+Authorization: Bearer {{tokenAdmin}}
+Content-Type: application/json
+
+[
+  "carlos@eventos.com"
+]
+
+### ---------- Consultas ----------
+
+# Las consultas no van a la base: viven en un repositorio en memoria registrado como
+# singleton, así que sobreviven entre peticiones y se pierden al reiniciar la app.
+@consultaId = 00000000-0000-0000-0000-000000000000
+
+### Crear una consulta (copiar el id en @consultaId)
+POST {{EventosAPI_HostAddress}}/api/eventos/1/consultas
+Authorization: Bearer {{tokenUsuario}}
+Content-Type: application/json
+
+{
+  "texto": "A que hora abren las puertas?"
+}
+
+### FALLA 401 - Rechazar la petición porque falta el token
+POST {{EventosAPI_HostAddress}}/api/eventos/1/consultas
+Content-Type: application/json
+
+{
+  "texto": "A que hora abren las puertas?"
+}
+
+### FALLA 404 - No se encuentra el evento
+POST {{EventosAPI_HostAddress}}/api/eventos/999/consultas
+Authorization: Bearer {{tokenUsuario}}
+Content-Type: application/json
+
+{
+  "texto": "A que hora abren las puertas?"
+}
+
+### FALLA 400 - Rechazar la petición porque falta el texto
+POST {{EventosAPI_HostAddress}}/api/eventos/1/consultas
+Authorization: Bearer {{tokenUsuario}}
+Content-Type: application/json
+
+{ }
+
+### FALLA 400 - Rechazar la petición porque el texto supera el MaxLength
+POST {{EventosAPI_HostAddress}}/api/eventos/1/consultas
+Authorization: Bearer {{tokenUsuario}}
+Content-Type: application/json
+
+{
+  "texto": "Queria saber si se puede entrar con mochila, si hay guardarropa, si venden comida adentro, si el lugar tiene estacionamiento propio, si se puede salir y volver a entrar, si aceptan tarjeta en la barra, si hay lugar para sentarse y hasta que hora piensan que va a durar todo."
+}
+
+### Leer las consultas de un evento
+GET {{EventosAPI_HostAddress}}/api/eventos/1/consultas
+
+### FALLA 404 - No se encuentra el evento
+GET {{EventosAPI_HostAddress}}/api/eventos/999/consultas
+
+### Leer una consulta por id
+GET {{EventosAPI_HostAddress}}/api/eventos/1/consultas/{{consultaId}}
+
+### FALLA 404 - No se encuentra la id
+GET {{EventosAPI_HostAddress}}/api/eventos/1/consultas/00000000-0000-0000-0000-000000000000
+
+### FALLA 404 - No se encuentra la id porque la consulta es de otro evento
+GET {{EventosAPI_HostAddress}}/api/eventos/2/consultas/{{consultaId}}
+
+### FALLA 403 - Rechazar la petición porque el usuario no es el autor de la consulta
+DELETE {{EventosAPI_HostAddress}}/api/eventos/1/consultas/{{consultaId}}
+Authorization: Bearer {{tokenAdmin}}
+
+### Borrar una consulta
+DELETE {{EventosAPI_HostAddress}}/api/eventos/1/consultas/{{consultaId}}
+Authorization: Bearer {{tokenUsuario}}
+
+### FALLA 404 - No se encuentra la id
+DELETE {{EventosAPI_HostAddress}}/api/eventos/1/consultas/{{consultaId}}
+Authorization: Bearer {{tokenUsuario}}
+
+### ---------- Invitaciones ----------
+
+# De la url que devuelve solo hace falta lo que viene después de "token=". Para probar el
+# vencimiento, poné "MinutosInvitacion": 1 en appsettings.json, reiniciá la app y abrí la
+# invitación después de un minuto: tiene que dar 400.
+@tokenInvitacion = pegar-token
+
+### Generar una invitación (copiar el token de la url en @tokenInvitacion)
+GET {{EventosAPI_HostAddress}}/api/eventos/2/invitacion
+Authorization: Bearer {{tokenUsuario}}
+
+### FALLA 401 - Rechazar la petición porque falta el token
+GET {{EventosAPI_HostAddress}}/api/eventos/2/invitacion
+
+### FALLA 404 - No se encuentra el evento
+GET {{EventosAPI_HostAddress}}/api/eventos/999/invitacion
+Authorization: Bearer {{tokenUsuario}}
+
+### Abrir una invitación sin hacer login
+GET {{EventosAPI_HostAddress}}/api/eventos/invitacion?token={{tokenInvitacion}}
+
+### FALLA 400 - Rechazar la petición porque la invitación está alterada
+GET {{EventosAPI_HostAddress}}/api/eventos/invitacion?token={{tokenInvitacion}}x
+
+### ---------- Entradas ----------
+
+# El código sale de leer mi inscripción, más arriba.
+@codigoEntrada = pegar-codigo
+
+### Validar una entrada
+POST {{EventosAPI_HostAddress}}/api/entradas/validar
+Authorization: Bearer {{tokenAdmin}}
+Content-Type: application/json
+
+{
+  "codigoEntrada": "{{codigoEntrada}}"
+}
+
+### FALLA 403 - Rechazar la petición porque el usuario no es admin
+POST {{EventosAPI_HostAddress}}/api/entradas/validar
+Authorization: Bearer {{tokenUsuario}}
+Content-Type: application/json
+
+{
+  "codigoEntrada": "{{codigoEntrada}}"
+}
+
+### FALLA 400 - Rechazar la petición porque un token de invitación no sirve como entrada
+POST {{EventosAPI_HostAddress}}/api/entradas/validar
+Authorization: Bearer {{tokenAdmin}}
+Content-Type: application/json
+
+{
+  "codigoEntrada": "{{tokenInvitacion}}"
+}
+
+### FALLA 400 - Rechazar la petición porque una entrada no sirve como invitación
+GET {{EventosAPI_HostAddress}}/api/eventos/invitacion?token={{codigoEntrada}}
+
+### FALLA 400 - Rechazar la petición porque el código de entrada está alterado
+POST {{EventosAPI_HostAddress}}/api/entradas/validar
+Authorization: Bearer {{tokenAdmin}}
+Content-Type: application/json
+
+{
+  "codigoEntrada": "{{codigoEntrada}}x"
+}
+
+### Borrar la inscripción de esa entrada
+DELETE {{EventosAPI_HostAddress}}/api/eventos/1/inscripciones/mia
+Authorization: Bearer {{tokenUsuario}}
+
+### FALLA 404 - No se encuentra la inscripción de esa entrada
+POST {{EventosAPI_HostAddress}}/api/entradas/validar
+Authorization: Bearer {{tokenAdmin}}
+Content-Type: application/json
+
+{
+  "codigoEntrada": "{{codigoEntrada}}"
+}
+
+### ---------- Borrados ----------
+
+### FALLA 400 - Rechazar la petición porque el lugar tiene eventos
+DELETE {{EventosAPI_HostAddress}}/api/lugares/1
+Authorization: Bearer {{tokenAdmin}}
+
+### FALLA 404 - No se encuentra la id
+DELETE {{EventosAPI_HostAddress}}/api/lugares/999
+Authorization: Bearer {{tokenAdmin}}
+
+### FALLA 403 - Rechazar la petición porque el usuario no es admin
+DELETE {{EventosAPI_HostAddress}}/api/lugares/3
+Authorization: Bearer {{tokenUsuario}}
+
+### Borrar un lugar
+DELETE {{EventosAPI_HostAddress}}/api/lugares/3
+Authorization: Bearer {{tokenAdmin}}
+
+### FALLA 403 - Rechazar la petición porque el usuario no es admin
+DELETE {{EventosAPI_HostAddress}}/api/eventos/1
+Authorization: Bearer {{tokenUsuario}}
+
+### Borrar un evento con sus inscripciones
+DELETE {{EventosAPI_HostAddress}}/api/eventos/1
+Authorization: Bearer {{tokenAdmin}}
+
+### FALLA 404 - No se encuentra la id
+DELETE {{EventosAPI_HostAddress}}/api/eventos/999
+Authorization: Bearer {{tokenAdmin}}
+
+### ---------- Opciones ----------
+
+# La validación de las opciones no se prueba desde acá. Poné "HorasToken": 0 en
+# appsettings.json y arrancá la app: no levanta y el error dice qué campo está mal.
+
+# Para probar IOptionsSnapshot, cambiá "MaximoInscripciones" con la app corriendo: la
+# petición siguiente ya usa el valor nuevo.
+
+### ---------- CORS ----------
+
+# CORS no se prueba desde acá porque lo aplica el navegador. Con la app corriendo, abrí
+# prueba-cors.html con Live Server y mirá la consola (F12):
+# - desde http://127.0.0.1:5500 aparecen los eventos y el header version-api
+# - desde http://localhost:5500 da error, porque no está en OrigenesPermitidos
+
+### ---------- Middlewares ----------
+
+# Estos bloques van al final porque el modo mantenimiento bloquea todo /api.
+# Poné "Mantenimiento": true en appsettings.json, guardá y corré los tres de abajo
+# sin reiniciar la app: la configuración se relee en cada petición. Al terminar,
+# volvelo a dejar en false.
+
+# El cronómetro no se prueba desde acá. Cada petición deja una línea en la consola
+# de la app con método, ruta, status code y milisegundos, incluidas las que corta
+# el de mantenimiento. El header version-api se ve en todas las respuestas.
+
+### FALLA 503 - La API esta en mantenimiento
+GET {{EventosAPI_HostAddress}}/api/eventos
+
+### FALLA 503 - La API esta en mantenimiento también para un admin
+GET {{EventosAPI_HostAddress}}/api/usuarios
+Authorization: Bearer {{tokenAdmin}}
+
+### Comprobar que una ruta fuera de /api no queda bloqueada (404, no 503)
+GET {{EventosAPI_HostAddress}}/otra-cosa

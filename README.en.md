@@ -105,6 +105,57 @@ with `JsonPatchDocument`.
 | POST | `api/clases/{claseId}/resenas` | Create a review |
 | GET | `api/tiempos-de-vida` | Shows the difference between Transient, Scoped, and Singleton |
 
+### EventosAPI
+
+A production company runs **Events** at different **Venues**. **Users** sign up,
+register for events, and leave **Questions** on them, which live in memory and
+never reach the database. The date of each **Registration** belongs to that
+pairing, so the many-to-many relationship between events and users has its own
+join entity.
+
+On top of the DTOs and PATCH from GimnasioAPI, this project adds users with
+Identity, JWT tokens, and claim-based permissions. Events, venues, and questions
+can be read without a token. Registering for an event or leaving a question
+requires one. Administration requires a token with the administrator claim. The
+access code of private events is stored hashed. Invitations are encrypted and
+expire. The configuration is validated at startup.
+
+| Method | Route | What it does |
+|---|---|---|
+| POST | `api/usuarios/registro` | Sign up a user and return their token |
+| POST | `api/usuarios/login` | Return a user's token |
+| GET | `api/usuarios/renovar-token` | Renew the token |
+| GET | `api/usuarios/yo` | Your own details |
+| PATCH | `api/usuarios/yo` | Partially update your own details |
+| GET | `api/usuarios` | All users |
+| POST | `api/usuarios/hacer-admin` | Make a user an administrator |
+| POST | `api/usuarios/remover-admin` | Remove a user's administrator claim |
+| GET | `api/lugares` | All venues |
+| GET | `api/lugares/{id}` | One venue with its events |
+| POST | `api/lugares` | Create a venue |
+| DELETE | `api/lugares/{id}` | Delete a venue, if it has no events |
+| GET | `api/lugares-coleccion/{ids}` | Several venues by comma-separated ids |
+| POST | `api/lugares-coleccion` | Create several venues at once |
+| GET | `api/eventos?lugarId=&desde=` | Events, with optional filters |
+| GET | `api/eventos/{id}` | One event, with the `incluir-lugar` header |
+| GET | `api/eventos/{titulo}` | Search events by title |
+| POST | `api/eventos` | Create an event |
+| PUT | `api/eventos/{id}` | Update an event |
+| PATCH | `api/eventos/{id}` | Partially update an event |
+| DELETE | `api/eventos/{id}` | Delete an event and its registrations |
+| GET | `api/eventos/{id}/invitacion` | Generate an invitation to the event |
+| GET | `api/eventos/invitacion?token=` | The event of an invitation |
+| GET | `api/eventos/{eventoId}/inscripciones` | Users registered for an event |
+| GET | `api/eventos/{eventoId}/inscripciones/mia` | Your own registration, with its ticket code |
+| POST | `api/eventos/{eventoId}/inscripciones` | Create your own registration |
+| POST | `api/eventos/{eventoId}/inscripciones/lote` | Register several users at once |
+| DELETE | `api/eventos/{eventoId}/inscripciones/mia` | Delete your own registration |
+| POST | `api/entradas/validar` | Validate a ticket code |
+| GET | `api/eventos/{eventoId}/consultas` | Questions about an event |
+| GET | `api/eventos/{eventoId}/consultas/{id}` | One question |
+| POST | `api/eventos/{eventoId}/consultas` | Create a question |
+| DELETE | `api/eventos/{eventoId}/consultas/{id}` | Delete your own question |
+
 ## Prerequisites
 
 To open and run these projects in your local environment, you need the following installed:
@@ -125,6 +176,11 @@ editor.
 
 The connection string points to `(localdb)\MSSQLLocalDB`. If you use a different
 server, change it in the project's `appsettings.Development.json` file.
+
+EventosAPI also needs a key to sign its tokens, which goes in user secrets and
+not in the repository. Set it before step 3, from a terminal in the project
+folder, with
+`dotnet user-secrets set "LlaveJWT" "<key of 32 characters or more>"`.
 
 ---
 

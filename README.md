@@ -105,6 +105,57 @@ ninguna entidad entre ni salga por la API, y modificación parcial con
 | POST | `api/clases/{claseId}/resenas` | Crea una reseña |
 | GET | `api/tiempos-de-vida` | Muestra la diferencia entre Transient, Scoped y Singleton |
 
+### EventosAPI
+
+Una productora organiza **Eventos** en distintos **Lugares**. Los **Usuarios**
+se registran, se inscriben a los eventos y les dejan **Consultas**, que viven en
+memoria y no van a la base. La fecha de cada **Inscripción** es dato de esa
+combinación, así que la relación muchos a muchos entre eventos y usuarios tiene
+su propia entidad de unión.
+
+Además de los DTOs y el PATCH de GimnasioAPI, este proyecto suma usuarios con
+Identity, tokens JWT y permisos por claims. Los eventos, los lugares y las
+consultas se leen sin token. Para inscribirse o dejar una consulta hace falta
+uno y para administrar tiene que llevar además el claim de administrador. El
+código de acceso de los eventos privados se guarda hasheado y las invitaciones
+van encriptadas y con vencimiento. La configuración se valida al arrancar.
+
+| Método | Ruta | Qué hace |
+|---|---|---|
+| POST | `api/usuarios/registro` | Registra un usuario y devuelve su token |
+| POST | `api/usuarios/login` | Devuelve el token de un usuario |
+| GET | `api/usuarios/renovar-token` | Renueva el token |
+| GET | `api/usuarios/yo` | Los datos propios |
+| PATCH | `api/usuarios/yo` | Modifica los datos propios parcialmente |
+| GET | `api/usuarios` | Todos los usuarios |
+| POST | `api/usuarios/hacer-admin` | Hace administrador a un usuario |
+| POST | `api/usuarios/remover-admin` | Le quita el administrador a un usuario |
+| GET | `api/lugares` | Todos los lugares |
+| GET | `api/lugares/{id}` | Un lugar con sus eventos |
+| POST | `api/lugares` | Crea un lugar |
+| DELETE | `api/lugares/{id}` | Borra un lugar, si no tiene eventos |
+| GET | `api/lugares-coleccion/{ids}` | Varios lugares por ids separados por coma |
+| POST | `api/lugares-coleccion` | Crea varios lugares de una vez |
+| GET | `api/eventos?lugarId=&desde=` | Eventos, con filtros opcionales |
+| GET | `api/eventos/{id}` | Un evento, con cabecera `incluir-lugar` |
+| GET | `api/eventos/{titulo}` | Busca eventos por título |
+| POST | `api/eventos` | Crea un evento |
+| PUT | `api/eventos/{id}` | Actualiza un evento |
+| PATCH | `api/eventos/{id}` | Modifica un evento parcialmente |
+| DELETE | `api/eventos/{id}` | Borra un evento con sus inscripciones |
+| GET | `api/eventos/{id}/invitacion` | Genera una invitación al evento |
+| GET | `api/eventos/invitacion?token=` | El evento de una invitación |
+| GET | `api/eventos/{eventoId}/inscripciones` | Inscriptos de un evento |
+| GET | `api/eventos/{eventoId}/inscripciones/mia` | La inscripción propia, con su código de entrada |
+| POST | `api/eventos/{eventoId}/inscripciones` | Crea la inscripción propia |
+| POST | `api/eventos/{eventoId}/inscripciones/lote` | Inscribe varios usuarios de una vez |
+| DELETE | `api/eventos/{eventoId}/inscripciones/mia` | Borra la inscripción propia |
+| POST | `api/entradas/validar` | Valida un código de entrada |
+| GET | `api/eventos/{eventoId}/consultas` | Consultas de un evento |
+| GET | `api/eventos/{eventoId}/consultas/{id}` | Una consulta |
+| POST | `api/eventos/{eventoId}/consultas` | Crea una consulta |
+| DELETE | `api/eventos/{eventoId}/consultas/{id}` | Borra una consulta propia |
+
 ## Requisitos Previos
 
 Para abrir y ejecutar estos proyectos en tu entorno local, necesitas tener instalado:
@@ -125,6 +176,11 @@ mandar desde el editor.
 
 La cadena de conexión apunta a `(localdb)\MSSQLLocalDB`. Si usás otro servidor,
 cambiala en el archivo `appsettings.Development.json` del proyecto.
+
+EventosAPI necesita además una llave para firmar los tokens, que va en los
+secretos de usuario y no en el repositorio. Cargala antes del paso 3, desde una
+terminal parada en la carpeta del proyecto, con
+`dotnet user-secrets set "LlaveJWT" "<llave de 32 caracteres o más>"`.
 
 ---
 

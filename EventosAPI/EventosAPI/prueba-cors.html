@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <title>Prueba CORS de EventosAPI</title>
+  </head>
+
+  <body>
+    <h1>Prueba CORS de EventosAPI (presionar F12)</h1>
+
+    <script>
+      const urlWebAPI = "http://localhost:5164/api/eventos";
+
+      consumirWebAPI();
+
+      async function consumirWebAPI() {
+        const respuesta = await fetch(urlWebAPI, {
+          method: "GET",
+          headers: {
+            "Content-Type": "application/json",
+          },
+        });
+
+        const eventos = await respuesta.json();
+        console.log(eventos);
+
+        const version = respuesta.headers.get("version-api");
+        console.log("version-api:", version);
+      }
+    </script>
+  </body>
+</html>
